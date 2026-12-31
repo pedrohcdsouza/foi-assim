@@ -79,9 +79,45 @@ dialog h2 { font-size: 34px; line-height: 1; } dialog ol { text-align: left; dis
 .google { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 58px; border-radius: 6px; background: #fff; color: #1f1f1f; font-size: 18px; font-weight: 700; text-decoration: none; }
 .aviso small { font-size: 14px; color: #d8cfc4; text-wrap: balance; } .erro { color: #ffb3a6; }
 
+/* efeitos */
+.brasas { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
+.brasas i { position: absolute; border-radius: 50%; background: #ffc27a; box-shadow: 0 0 8px 2px rgba(255,138,92,.7); opacity: 0; animation: sobe 12s linear infinite; }
+@keyframes sobe { 0% { opacity: 0; transform: none; } 15% { opacity: .85; } 50% { transform: translate(16px, -20dvh); } 80% { opacity: .5; } 100% { opacity: 0; transform: translate(-10px, -42dvh); } }
+.frente .cena { animation: aproxima 22s ease-in-out infinite alternate; }
+@keyframes aproxima { to { transform: scale(1.08); } }
+.mesa .carta { animation: chega .5s cubic-bezier(.2,.8,.25,1) backwards; }
+@keyframes chega { from { opacity: 0; transform: translateY(12%) rotate(2.5deg) scale(.94); } }
+.enunciado > * { animation: surge .6s ease-out backwards .25s; } .enunciado > :nth-child(3) { animation-delay: .45s; } .enunciado > :nth-child(4) { animation-delay: .65s; }
+@keyframes surge { from { opacity: 0; transform: translateY(14px); } }
+.face::after { content: ""; position: absolute; z-index: 3; inset: 0; pointer-events: none; background: linear-gradient(105deg, transparent 38%, rgba(255,226,184,.3) 50%, transparent 62%); transform: translateX(-100%); }
+.mesa:not(.aberta) .frente::after, .aberta .verso::after { animation: brilho .7s ease-out .2s; }
+@keyframes brilho { to { transform: translateX(100%); } }
+.chama { transform-box: fill-box; transform-origin: 50% 90%; animation: acende .45s cubic-bezier(.3,1.7,.5,1), tremula 1.9s ease-in-out .45s infinite alternate; }
+:nth-child(2) > .chama { animation-duration: .45s, 2.3s; } :nth-child(3) > .chama { animation-duration: .45s, 1.6s; }
+@keyframes acende { from { opacity: 0; transform: scale(.1); } }
+@keyframes tremula { 0% { transform: none; } 30% { transform: scale(.95, 1.06) skewX(3deg); } 55% { transform: scale(1.04, .94) skewX(-3deg); opacity: .88; } 80% { transform: scale(.97, 1.04) skewX(2deg); } 100% { transform: scale(1.02, .98); } }
+.fato { position: relative; width: 100%; transition: color .3s; }
+.fato.aceso::before { content: ""; position: absolute; inset: 0 -10px; border-radius: 10px; background: linear-gradient(90deg, rgba(255,160,70,.5), transparent 75%); opacity: 0; pointer-events: none; animation: clarao .9s ease-out; }
+@keyframes clarao { 20% { opacity: 1; } }
+.luz { position: absolute; z-index: 4; inset: 0; pointer-events: none; background: radial-gradient(120% 60% at 50% 104%, rgba(255,138,60,.34), transparent 75%); mix-blend-mode: screen; transition: opacity .8s; }
+.dica span { display: block; animation: surge .4s ease-out; }
+.selo::before { content: ""; position: absolute; left: 50%; top: 0; width: 84px; height: 84px; margin-left: -42px; border: 2px solid var(--claro); border-radius: 50%; opacity: 0; pointer-events: none; animation: onda-frente .6s ease-out; }
+.selo[aria-pressed="true"]::before { animation-name: onda-verso; }
+@keyframes onda-frente { from { opacity: .8; transform: scale(.9); } to { opacity: 0; transform: scale(1.7); } }
+@keyframes onda-verso { from { opacity: .8; transform: scale(.9); } to { opacity: 0; transform: scale(1.7); } }
+.som { position: absolute; z-index: 6; right: 26px; bottom: calc(var(--base) + 4px); display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: var(--claro); } .som[aria-pressed="false"] { color: #9fb4b8; }
+.historia .ouro { position: relative; overflow: hidden; animation: surge .5s ease-out 2.1s backwards; }
+.encerramento { position: absolute; z-index: 7; inset: 0; display: grid; place-items: center; background: rgba(4,16,22,.82); pointer-events: none; animation: some 2.5s linear forwards; }
+@keyframes some { 0% { opacity: 0; } 14%, 82% { opacity: 1; visibility: visible; } 100% { opacity: 0; visibility: hidden; } }
+.carimbo { display: grid; justify-items: center; gap: 14px; animation: carimba .42s cubic-bezier(.6,0,.9,.4) .35s backwards; } .carimbo svg { width: 168px; height: 168px; filter: drop-shadow(0 10px 26px #000); }
+.carimbo strong { font: 400 42px/1 Gloock, Georgia, serif; color: var(--claro); }
+@keyframes carimba { from { opacity: 0; transform: scale(2.6) rotate(-14deg); } }
+.encerramento i { position: absolute; left: 50%; top: calc(50% - 28px); width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #ffc27a; box-shadow: 0 0 12px 3px rgba(255,138,92,.8); opacity: 0; animation: fagulha 1.2s cubic-bezier(.1,.7,.3,1) .77s; }
+@keyframes fagulha { from { opacity: 1; transform: none; } 60% { opacity: .9; } to { opacity: 0; transform: translate(var(--x), var(--y)) scale(.3); } }
+
 @media (min-width: 700px) and (min-height: 780px) { body { display: grid; place-items: center; } .tela { height: min(100dvh, 900px); min-height: 0; border-radius: 28px; } }
-@media (max-height: 700px) { .faixa, .historia h3, .titulo p { display: none; } .historia { gap: 7px; } .historia h2 { font-size: 20px; } .fato { min-height: 40px; } .fato svg { height: 40px; } .selo svg { width: 62px; height: 62px; } .historia { bottom: calc(var(--base) + 84px); } .historia p { line-height: 1.34; } .dica { min-height: 44px; padding: 6px 12px; font-size: 15px; } }
-@media (prefers-reduced-motion: reduce) { .face, .aberta .face, .selo svg { transition: none; } }
+@media (max-height: 700px) { .historia .ouro { padding: 8px 10px; font-size: 18px; } .selo::before { width: 62px; height: 62px; margin-left: -31px; } .faixa, .historia h3, .titulo p { display: none; } .historia { gap: 7px; } .historia h2 { font-size: 20px; } .fato { min-height: 40px; } .fato svg { height: 40px; } .selo svg { width: 62px; height: 62px; } .historia { bottom: calc(var(--base) + 84px); } .historia p { line-height: 1.34; } .dica { min-height: 44px; padding: 6px 12px; font-size: 15px; } }
+@media (prefers-reduced-motion: reduce) { .face, .aberta .face, .selo svg { transition: none; } .tela *, .tela *::before, .tela *::after { animation: none !important; } .encerramento { display: none; } }
 
 /* privacidade e termos */
 .documento { width: 100%; max-width: 660px; min-height: 100dvh; margin: 0 auto; padding: 36px 22px 64px; background: var(--noite); }

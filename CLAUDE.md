@@ -36,6 +36,7 @@ Este repositório é o modelo. Para um jogo novo, copie a estrutura e troque o t
 - `src/ia/`: saídas estruturadas, estilo fixo no código e barreiras contra repetição.
 - `testes/banco.test.ts`: migrações testadas em Postgres local.
 - `src/app/page.tsx`: conta, progresso e sair.
+- `src/jogo/sons.ts`: efeitos sonoros gerados pelo navegador, sem arquivos, com botão de som guardado no aparelho. Efeitos visuais em CSS, na seção `efeitos` de `estilo.css`, desligados para quem pede menos movimento.
 
 ## Identidade do Foi Assim
 - Petróleo `#0a222c` e `#1c6472`, coral e pêssego `#ff8a5c` e `#ffd9a4`, vinho `#8e2333`, ouro `#e9b071`, marfim `#fdeee0`.

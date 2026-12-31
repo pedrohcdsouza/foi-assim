@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ComoSeJoga } from "@/jogo/ComoSeJoga";
+import { Brasas } from "@/jogo/Brasas";
 import { Enfeite, inicial } from "@/jogo/icones";
 import { modo } from "@/servidor/config";
 import { jogadorAtual, progresso } from "@/servidor/supabase";
@@ -16,6 +17,7 @@ export default async function Inicio() {
     <main className="tela inicio">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img className="cena" src="/inicio.webp" alt="Cartas de dorso dourado entre velas e lírios, com um baralho, algemas, um relógio de bolso e uma taça tombada" fetchPriority="high" />
+      <Brasas quantas={16} />
       <div className="titulo"><h1>Foi<br />assim?</h1><Enfeite /><p>Uma morte estranha. Só um de vocês sabe a verdade.</p></div>
       <div className="acoes">
         {jogador && (

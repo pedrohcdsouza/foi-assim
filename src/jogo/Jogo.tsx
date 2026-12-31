@@ -1,13 +1,19 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Enfeite, inicial, Moldura, Selo, Vela } from "./icones";
+import { Brasas } from "./Brasas";
+import { AltoFalante, Enfeite, inicial, Moldura, Selo, Vela } from "./icones";
+import { guardarSom, somLigado, tocar, type Som } from "./sons";
 import { contar, type Carta, type EstadoJogo } from "./tipos";
 
 const TIPO = { assassinato: "Assassinato", acidente: "Acidente", azar: "Azar", desastre: "Desastre" };
 const DIFICULDADE = { facil: "fácil", medio: "médio", dificil: "difícil" };
 const GUARDADO = "foi-assim:beta";
 const APAGADAS = [false, false, false];
+const FAGULHAS = Array.from({ length: 22 }, (_, i) => {
+  const angulo = (i / 22) * Math.PI * 2, longe = 130 + ((i * 47) % 90);
+  return { "--x": `${Math.round(Math.cos(angulo) * longe)}px`, "--y": `${Math.round(Math.sin(angulo) * longe)}px` } as React.CSSProperties;
+});
 
 /** Beta: as cartas vêm prontas e giram em ciclo. Release: o servidor decide a próxima. */
 export function Jogo({ cartasBeta, nome }: { cartasBeta?: Carta[]; nome?: string }) {
@@ -99,6 +105,10 @@ function Mesa({ carta, ocupado, falha, proxima, concluir, nome, placar }: {
   const [aberta, setAberta] = useState(false);
   const [acesas, setAcesas] = useState(APAGADAS);
   const [dicas, setDicas] = useState(0);
+  const [som, setSom] = useState(somLigado);
+  const efeito = (qual: Som, atraso?: number) => { if (som) tocar(qual, atraso); };
+
+  useEffect(() => { if (somLigado()) tocar("carta"); }, []);
 
   // O verso nunca fica aberto se o celular bloquear ou a pessoa trocar de aplicativo.
   useEffect(() => {
@@ -110,7 +120,16 @@ function Mesa({ carta, ocupado, falha, proxima, concluir, nome, placar }: {
   const total = acesas.filter(Boolean).length;
   const venceu = total === acesas.length;
   useEffect(() => { if (venceu) concluir(carta.id); }, [venceu, concluir, carta.id]);
-  const acender = (i: number) => setAcesas((a) => a.map((v, j) => (j === i ? !v : v)));
+  const acender = (i: number) => {
+    const novas = acesas.map((v, j) => (j === i ? !v : v));
+    const quantas = novas.filter(Boolean).length;
+    setAcesas(novas);
+    if (!novas[i]) efeito("apagar");
+    else { efeito(`vela${quantas}` as Som); if (quantas === novas.length) efeito("encerrado", 0.35); }
+  };
+  const virar = () => { setAberta(!aberta); efeito("virar"); };
+  const verDica = () => { setDicas(dicas === carta.dicas.length ? 1 : dicas + 1); efeito("dica"); };
+  const trocarSom = () => { setSom(!som); guardarSom(!som); if (!som) tocar("ligar"); };
 
   return (
     <main className={`tela mesa${aberta ? " aberta" : ""}`}>
@@ -118,6 +137,7 @@ function Mesa({ carta, ocupado, falha, proxima, concluir, nome, placar }: {
         <article className="face frente" aria-hidden={aberta} inert={aberta}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img className="cena" src={carta.imagem} alt={carta.imagemAlt} draggable={false} />
+          <Brasas />
           <header>
             <Link href="/" className="marca">Foi assim?</Link>
             <span className="lado-direito">
@@ -141,17 +161,23 @@ function Mesa({ carta, ocupado, falha, proxima, concluir, nome, placar }: {
             <div>{carta.fatos.map((f, i) => <button key={f} type="button" className={`fato${acesas[i] ? " aceso" : ""}`} aria-pressed={acesas[i]} onClick={() => acender(i)}><Vela acesa={acesas[i]} /><span>{f}</span></button>)}</div>
             {venceu
               ? <button type="button" className="ouro" disabled={ocupado} onClick={proxima}>Caso encerrado. Outra carta</button>
-              : <button type="button" className="dica" onClick={() => setDicas(dicas === carta.dicas.length ? 1 : dicas + 1)}>
-                  {dicas ? <><b>Dica {dicas} de {carta.dicas.length}</b>{carta.dicas[dicas - 1]}</> : <b>Ver uma dica</b>}</button>}
+              : <button type="button" className="dica" onClick={verDica}>
+                  {dicas ? <span key={dicas}><b>Dica {dicas} de {carta.dicas.length}</b>{carta.dicas[dicas - 1]}</span> : <b>Ver uma dica</b>}</button>}
             {falha && <p className="erro" role="status">{falha}</p>}
           </div>
         </article>
       </div>
 
-      <button type="button" className="selo" aria-pressed={aberta} onClick={() => setAberta(!aberta)}>
+      <button type="button" className="selo" aria-pressed={aberta} onClick={virar}>
         <Selo /><span>{aberta ? "Esconder o verso" : "Ver o verso"}</span>
       </button>
+      <button type="button" className="som" aria-pressed={som} aria-label="Som" onClick={trocarSom}><AltoFalante ligado={som} /></button>
+      <div className="luz" aria-hidden="true" style={{ opacity: total / acesas.length }} />
       <Moldura />
+      {venceu && <div className="encerramento" aria-hidden="true">
+        <div className="carimbo"><Selo /><strong>Caso encerrado</strong></div>
+        {FAGULHAS.map((f, i) => <i key={i} style={f} />)}
+      </div>}
     </main>
   );
 }

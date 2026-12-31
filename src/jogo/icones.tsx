@@ -16,10 +16,16 @@ export const Selo = () => (
 
 export const Vela = ({ acesa }: { acesa: boolean }) => (
   <svg viewBox="0 0 44 58" aria-hidden="true">
-    {acesa && <g><circle cx="22" cy="17" r="17" fill="#ff9a3c" opacity=".2" /><circle cx="22" cy="17" r="11" fill="#ffb867" opacity=".32" />
+    {acesa && <g className="chama"><circle cx="22" cy="17" r="17" fill="#ff9a3c" opacity=".2" /><circle cx="22" cy="17" r="11" fill="#ffb867" opacity=".32" />
       <path d="M22 4C28 12 30 18 22 25 14 18 16 12 22 4Z" fill="#ffb14e" /><path d="M22 13C25 17 25 21 22 24 19 21 19 17 22 13Z" fill="#fff2cf" /></g>}
     <path d="M22 23V29" stroke="#e9b071" strokeWidth="1.6" /><path d="M16 30C18 27 26 27 28 30V50H16Z" fill={acesa ? "#fbe3c2" : "#7f9aa0"} />
     <path d="M16 30C15 36 19 37 18 42V50H16Z" fill="#fff" opacity=".35" /><path d="M10 50H34L30 55H14Z" fill="#c98a4e" />
+  </svg>
+);
+
+export const AltoFalante = ({ ligado }: { ligado: boolean }) => (
+  <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M4 9.5V14.5H7.5L12 18.5V5.5L7.5 9.5Z" fill="currentColor" />{ligado ? <path d="M15.2 9C16.8 10.6 16.8 13.4 15.2 15M17.8 6.6C20.8 9.6 20.8 14.4 17.8 17.4" /> : <path d="M16 9.5L21 14.5M21 9.5L16 14.5" />}
   </svg>
 );
 
