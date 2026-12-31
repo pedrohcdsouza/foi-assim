@@ -1,8 +1,8 @@
 "use client";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
-import { Enfeite, Moldura, Selo, Vela } from "./icones";
-import type { Carta, EstadoJogo } from "./tipos";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Enfeite, inicial, Moldura, Selo, Vela } from "./icones";
+import { contar, type Carta, type EstadoJogo } from "./tipos";
 
 const TIPO = { assassinato: "Assassinato", acidente: "Acidente", azar: "Azar", desastre: "Desastre" };
 const DIFICULDADE = { facil: "fácil", medio: "médio", dificil: "difícil" };
@@ -10,7 +10,7 @@ const GUARDADO = "foi-assim:beta";
 const APAGADAS = [false, false, false];
 
 /** Beta: as cartas vêm prontas e giram em ciclo. Release: o servidor decide a próxima. */
-export function Jogo({ cartasBeta }: { cartasBeta?: Carta[] }) {
+export function Jogo({ cartasBeta, nome }: { cartasBeta?: Carta[]; nome?: string }) {
   const beta = Boolean(cartasBeta);
   const [estado, setEstado] = useState<EstadoJogo | null>(null);
   const [ordem, setOrdem] = useState<string[]>([]);
@@ -23,19 +23,34 @@ export function Jogo({ cartasBeta }: { cartasBeta?: Carta[] }) {
     setEstado({ carta: cartasBeta!.find((c) => c.id === lista[0])!, restantes: lista.length - 1, total: lista.length });
   }, [cartasBeta]);
 
+  const buscar = useCallback(async (corpo?: object): Promise<EstadoJogo | null> => {
+    const r = await fetch("/api/carta", corpo
+      ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) } : undefined);
+    if (r.status === 401) { location.href = "/entrar"; return null; }
+    const dados = await r.json();
+    if (!r.ok) throw new Error(dados.erro);
+    return dados;
+  }, []);
+
   const pedir = useCallback(async (corpo?: object) => {
     setOcupado(true); setFalha(null);
     try {
-      const r = await fetch("/api/carta", corpo
-        ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) } : undefined);
-      if (r.status === 401) { location.href = "/entrar"; return; }
-      const dados = await r.json();
-      if (!r.ok) throw new Error(dados.erro);
-      setEstado(dados);
+      const dados = await buscar(corpo);
+      if (dados) setEstado(dados);
     } catch (e) {
       setFalha(e instanceof Error && e.message && !(e instanceof TypeError) ? e.message : "Sem conexão. Confira a internet e tente de novo.");
     } finally { setOcupado(false); }
-  }, []);
+  }, [buscar]);
+
+  // Com a terceira vela acesa, a carta já conta como jogada, mesmo que a pessoa feche o jogo em seguida.
+  const seguinte = useRef<{ de: string; estado: Promise<EstadoJogo | null> } | null>(null);
+  const [concluida, setConcluida] = useState<string | null>(null);
+  const concluir = useCallback((id: string) => {
+    if (beta || seguinte.current?.de === id) return;
+    const pedido = buscar({ atual: id }).catch(() => null);
+    seguinte.current = { de: id, estado: pedido };
+    void pedido.then((e) => { if (e) setConcluida(id); else if (seguinte.current?.de === id) seguinte.current = null; });
+  }, [beta, buscar]);
 
   useEffect(() => {
     if (!cartasBeta) { void pedir(); return; }
@@ -54,7 +69,13 @@ export function Jogo({ cartasBeta }: { cartasBeta?: Carta[] }) {
     return () => clearInterval(t);
   }, [esperando, pedir]);
 
-  const proxima = () => beta ? abrirBeta([...ordem.slice(1), ordem[0]]) : void pedir({ atual: estado?.carta?.id ?? null });
+  const proxima = async () => {
+    if (beta) { abrirBeta([...ordem.slice(1), ordem[0]]); return; }
+    const id = estado?.carta?.id ?? null;
+    setOcupado(true);
+    const pronta = seguinte.current?.de === id ? await seguinte.current?.estado : null;
+    if (pronta) { setEstado(pronta); setOcupado(false); } else await pedir({ atual: id });
+  };
 
   if (!estado) return <Aviso titulo={falha ? "A carta não abriu" : "Abrindo o baralho"} texto={falha ?? ""}>
     {falha && <button className="ouro" onClick={() => void pedir()}>Tentar de novo</button>}</Aviso>;
@@ -63,14 +84,18 @@ export function Jogo({ cartasBeta }: { cartasBeta?: Carta[] }) {
     : <Aviso titulo="As cartas acabaram" texto="Você já jogou todas as que existem. Volte outro dia para ver se chegaram novas.">
         <button className="ouro" disabled={ocupado} onClick={() => void pedir()}>Verificar agora</button></Aviso>;
 
-  return <Mesa key={estado.carta.id} carta={estado.carta} ocupado={ocupado} falha={falha} proxima={proxima} />;
+  return <Mesa key={estado.carta.id} carta={estado.carta} ocupado={ocupado} falha={falha} proxima={() => void proxima()}
+    concluir={concluir} nome={nome} placar={beta ? undefined : { ...contar(estado), somar: concluida === estado.carta.id }} />;
 }
 
 function Aviso({ titulo, texto, children }: { titulo: string; texto: string; children?: React.ReactNode }) {
   return <main className="tela aviso"><Moldura /><h1>{titulo}</h1><Enfeite /><p role="status">{texto}</p>{children}<Link href="/">Voltar ao início</Link></main>;
 }
 
-function Mesa({ carta, ocupado, falha, proxima }: { carta: Carta; ocupado: boolean; falha: string | null; proxima: () => void }) {
+function Mesa({ carta, ocupado, falha, proxima, concluir, nome, placar }: {
+  carta: Carta; ocupado: boolean; falha: string | null; proxima: () => void; concluir: (id: string) => void;
+  nome?: string; placar?: { jogadas: number; total: number; somar: boolean };
+}) {
   const [aberta, setAberta] = useState(false);
   const [acesas, setAcesas] = useState(APAGADAS);
   const [dicas, setDicas] = useState(0);
@@ -84,6 +109,7 @@ function Mesa({ carta, ocupado, falha, proxima }: { carta: Carta; ocupado: boole
 
   const total = acesas.filter(Boolean).length;
   const venceu = total === acesas.length;
+  useEffect(() => { if (venceu) concluir(carta.id); }, [venceu, concluir, carta.id]);
   const acender = (i: number) => setAcesas((a) => a.map((v, j) => (j === i ? !v : v)));
 
   return (
@@ -92,7 +118,13 @@ function Mesa({ carta, ocupado, falha, proxima }: { carta: Carta; ocupado: boole
         <article className="face frente" aria-hidden={aberta} inert={aberta}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img className="cena" src={carta.imagem} alt={carta.imagemAlt} draggable={false} />
-          <header><Link href="/" className="marca">Foi assim?</Link><span>{TIPO[carta.tipo]}, {DIFICULDADE[carta.dificuldade]}</span></header>
+          <header>
+            <Link href="/" className="marca">Foi assim?</Link>
+            <span className="lado-direito">
+              <span>{TIPO[carta.tipo]}, {DIFICULDADE[carta.dificuldade]}{placar && <small>{placar.jogadas + (placar.somar ? 1 : 0)} de {placar.total} jogadas</small>}</span>
+              {nome && <Link href="/" className="inicial" aria-label={`Conta de ${nome}. Voltar ao início`}>{inicial(nome)}</Link>}
+            </span>
+          </header>
           <div className="enunciado">
             <h1>{carta.titulo}</h1><Enfeite /><p>{carta.frente}</p>
             <div className="linha-velas" role="img" aria-label={`${total} de 3 fatos descobertos`}>{acesas.map((a, i) => <Vela key={i} acesa={a} />)}</div>

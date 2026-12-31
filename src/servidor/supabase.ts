@@ -2,6 +2,7 @@ import "server-only";
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
+import { contar, type EstadoJogo } from "@/jogo/tipos";
 import { exigir } from "./config";
 
 /** Cliente com a sessão do jogador. Serve só para login. */
@@ -24,7 +25,18 @@ export const clienteServico = () =>
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-export async function jogadorAtual(): Promise<{ id: string; email: string | null } | null> {
+export type Jogador = { id: string; nome: string };
+
+export async function jogadorAtual(): Promise<Jogador | null> {
   const { data, error } = await (await clienteSessao()).auth.getUser();
-  return error || !data.user ? null : { id: data.user.id, email: data.user.email ?? null };
+  if (error || !data.user) return null;
+  const nome = data.user.user_metadata?.full_name;
+  return { id: data.user.id, nome: (typeof nome === "string" && nome.trim()) || data.user.email || "Jogador" };
+}
+
+/** Quantas cartas existem e quantas este jogador já jogou. Nulo se o banco não responder. */
+export async function progresso(userId: string): Promise<{ jogadas: number; total: number } | null> {
+  const { data, error } = await clienteServico().rpc("fa_estado", { p_user: userId });
+  if (error) { console.error("progresso", error); return null; }
+  return contar(data as EstadoJogo);
 }
