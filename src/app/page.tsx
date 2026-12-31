@@ -29,6 +29,7 @@ export default async function Inicio() {
         <Link className="ouro" href={release && !jogador ? "/entrar" : "/jogar"}>{release && !jogador ? "Entrar para jogar" : acabou ? "Ver se há cartas novas" : "Tirar uma carta"}</Link>
         <ComoSeJoga />
         <small>{release ? "" : "Versão beta. "}Para maiores de 18 anos. Contém violência.</small>
+        <nav className="rodape"><Link href="/privacidade">Privacidade</Link><Link href="/termos">Termos</Link></nav>
       </div>
     </main>
   );

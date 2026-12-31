@@ -78,3 +78,9 @@ dialog h2 { font-size: 34px; line-height: 1; } dialog ol { text-align: left; dis
 @media (min-width: 700px) and (min-height: 780px) { body { display: grid; place-items: center; } .tela { height: min(100dvh, 900px); min-height: 0; border-radius: 28px; } }
 @media (max-height: 700px) { .faixa, .historia h3, .titulo p { display: none; } .historia { gap: 7px; } .historia h2 { font-size: 20px; } .fato { min-height: 40px; } .fato svg { height: 40px; } .selo svg { width: 62px; height: 62px; } .historia { bottom: calc(var(--base) + 84px); } .historia p { line-height: 1.34; } .dica { min-height: 44px; padding: 6px 12px; font-size: 15px; } }
 @media (prefers-reduced-motion: reduce) { .carta, .selo svg { transition: none; } }
+
+/* privacidade e termos */
+.documento { width: 100%; max-width: 660px; min-height: 100dvh; margin: 0 auto; padding: 36px 22px 64px; background: var(--noite); }
+.documento h1 { margin: 22px 0 10px; font-size: 38px; line-height: 1.05; } .documento h2 { margin: 30px 0 8px; font-size: 23px; line-height: 1.15; }
+.documento p { margin: 0 0 12px; line-height: 1.55; } .documento ul { display: grid; gap: 10px; margin: 0 0 12px; padding-left: 1.2em; line-height: 1.5; }
+.rodape { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 18px; font-size: 14px; } .rodape a { padding: 8px 2px; }

@@ -15,7 +15,7 @@ export default async function Entrar({ searchParams }: { searchParams: Promise<{
       {erro && <p className="erro" role="status">O login não foi concluído. Tente de novo.</p>}
       {/* Link comum: o login não pode ser carregado antes do toque. */}
       <a className="google" href="/auth/google"><Google />Entrar com Google</a>
-      <small>Ao entrar, você confirma que tem 18 anos ou mais.</small>
+      <small>Ao entrar, você confirma que tem 18 anos ou mais e aceita os <Link href="/termos">Termos</Link> e a <Link href="/privacidade">Privacidade</Link>.</small>
       <Link href="/">Voltar ao início</Link>
     </main>
   );
