@@ -4,7 +4,7 @@ const supabase = process.env.SUPABASE_URL ?? "";
 const dev = process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : "";
 const csp = [
   "default-src 'self'", `script-src 'self' 'unsafe-inline'${dev}`, "style-src 'self' 'unsafe-inline'",
-  `img-src 'self' data: ${supabase}`.trim(), "font-src 'self'", "connect-src 'self'", "object-src 'none'",
+  `img-src 'self' data: ${supabase}`.trim(), "font-src 'self'", `connect-src 'self' ${supabase}`.trim(), "object-src 'none'",
   "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'",
 ].join("; ");
 

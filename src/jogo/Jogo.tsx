@@ -1,10 +1,12 @@
 "use client";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { concluirCarta, lerBaralho, MUDOU, placar, sincronizar, type Baralho } from "./baralho";
 import { Brasas } from "./Brasas";
 import { AltoFalante, Enfeite, inicial, Moldura, Selo, Vela } from "./icones";
+import { prepararOffline } from "./offline";
 import { guardarSom, somLigado, tocar, type Som } from "./sons";
-import { contar, type Carta, type EstadoJogo } from "./tipos";
+import type { Carta } from "./tipos";
 
 const TIPO = { assassinato: "Assassinato", acidente: "Acidente", azar: "Azar", desastre: "Desastre" };
 const DIFICULDADE = { facil: "fácil", medio: "médio", dificil: "difícil" };
@@ -15,92 +17,96 @@ const FAGULHAS = Array.from({ length: 22 }, (_, i) => {
   return { "--x": `${Math.round(Math.cos(angulo) * longe)}px`, "--y": `${Math.round(Math.sin(angulo) * longe)}px` } as React.CSSProperties;
 });
 
-/** Beta: as cartas vêm prontas e giram em ciclo. Release: o servidor decide a próxima. */
-export function Jogo({ cartasBeta, nome }: { cartasBeta?: Carta[]; nome?: string }) {
-  const beta = Boolean(cartasBeta);
-  const [estado, setEstado] = useState<EstadoJogo | null>(null);
-  const [ordem, setOrdem] = useState<string[]>([]);
-  const [ocupado, setOcupado] = useState(false);
-  const [falha, setFalha] = useState<string | null>(null);
+/** Beta: as cartas vêm prontas e giram em ciclo. Release: as inéditas ficam guardadas no celular e o servidor confere o progresso. */
+export function Jogo({ cartasBeta, jogador }: { cartasBeta?: Carta[]; jogador?: { id: string; nome: string } }) {
+  return jogador ? <JogoConta {...jogador} /> : <JogoBeta cartas={cartasBeta ?? []} />;
+}
 
-  const abrirBeta = useCallback((lista: string[]) => {
+function JogoBeta({ cartas }: { cartas: Carta[] }) {
+  const [ordem, setOrdem] = useState<string[] | null>(null);
+  const abrir = (lista: string[]) => {
     try { localStorage.setItem(GUARDADO, JSON.stringify(lista)); } catch {}
     setOrdem(lista);
-    setEstado({ carta: cartasBeta!.find((c) => c.id === lista[0])!, restantes: lista.length - 1, total: lista.length });
-  }, [cartasBeta]);
-
-  const buscar = useCallback(async (corpo?: object): Promise<EstadoJogo | null> => {
-    const r = await fetch("/api/carta", corpo
-      ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) } : undefined);
-    if (r.status === 401) { location.href = "/entrar"; return null; }
-    const dados = await r.json();
-    if (!r.ok) throw new Error(dados.erro);
-    return dados;
-  }, []);
-
-  const pedir = useCallback(async (corpo?: object) => {
-    setOcupado(true); setFalha(null);
-    try {
-      const dados = await buscar(corpo);
-      if (dados) setEstado(dados);
-    } catch (e) {
-      setFalha(e instanceof Error && e.message && !(e instanceof TypeError) ? e.message : "Sem conexão. Confira a internet e tente de novo.");
-    } finally { setOcupado(false); }
-  }, [buscar]);
-
-  // Com a terceira vela acesa, a carta já conta como jogada, mesmo que a pessoa feche o jogo em seguida.
-  const seguinte = useRef<{ de: string; estado: Promise<EstadoJogo | null> } | null>(null);
-  const [concluida, setConcluida] = useState<string | null>(null);
-  const concluir = useCallback((id: string) => {
-    if (beta || seguinte.current?.de === id) return;
-    const pedido = buscar({ atual: id }).catch(() => null);
-    seguinte.current = { de: id, estado: pedido };
-    void pedido.then((e) => { if (e) setConcluida(id); else if (seguinte.current?.de === id) seguinte.current = null; });
-  }, [beta, buscar]);
-
+  };
   useEffect(() => {
-    if (!cartasBeta) { void pedir(); return; }
-    const ids = cartasBeta.map((c) => c.id);
+    const ids = cartas.map((c) => c.id);
     let salva: unknown;
     try { salva = JSON.parse(localStorage.getItem(GUARDADO) ?? "null"); } catch {}
     const valida = Array.isArray(salva) && salva.length === ids.length && ids.every((id) => (salva as string[]).includes(id));
-    abrirBeta(valida ? (salva as string[]) : ids);
-  }, [cartasBeta, pedir, abrirBeta]);
+    abrir(valida ? (salva as string[]) : ids);
+  }, [cartas]);
+  if (!ordem) return <Aviso titulo="Abrindo o baralho" texto="" />;
+  return <Mesa key={ordem[0]} carta={cartas.find((c) => c.id === ordem[0])!} proxima={() => abrir([...ordem.slice(1), ordem[0]])} concluir={() => {}} />;
+}
+
+/** Com internet lenta, o jogo abre com o que está guardado e sincroniza por trás. */
+const ESPERA_REDE = 3000;
+
+function JogoConta({ id, nome }: { id: string; nome: string }) {
+  const [carta, setCarta] = useState<Carta | null>(null);
+  const [baralho, setBaralho] = useState<Baralho | null>(null);
+  const [ocupado, setOcupado] = useState(true);
+  const [falha, setFalha] = useState<string | null>(null);
+
+  const pedir = useCallback(async (espera?: number) => {
+    setOcupado(true); setFalha(null);
+    const pedido = sincronizar(id);
+    void pedido.then((r) => { if (r.ok) prepararOffline(r.baralho.cartas); });
+    const r = await (espera ? Promise.race([pedido, new Promise<null>((ok) => setTimeout(() => ok(null), espera))]) : pedido);
+    const b = r?.ok ? r.baralho : lerBaralho(id);
+    if (r && !r.ok && r.motivo === "login" && !b?.cartas.length) { location.href = "/entrar"; return; }
+    if (b?.cartas.length || r?.ok) { setBaralho(b); setCarta((atual) => atual ?? b!.cartas[0] ?? null); }
+    else if (r && !r.ok) { setBaralho(b); setFalha(r.mensagem); }
+    // Sem nada guardado, continua esperando a rede.
+    else { const fim = await pedido; if (fim.ok) { setBaralho(fim.baralho); setCarta(fim.baralho.cartas[0] ?? null); } else setFalha(fim.mensagem); }
+    setOcupado(false);
+  }, [id]);
+
+  useEffect(() => { void pedir(ESPERA_REDE); }, [pedir]);
+
+  // O placar acompanha o que está guardado. A carta aberta não muda no meio da partida.
+  useEffect(() => {
+    const mudou = () => setBaralho(lerBaralho(id));
+    const voltou = () => { if (!document.hidden && navigator.onLine && lerBaralho(id)?.pendentes.length) void sincronizar(id); };
+    addEventListener(MUDOU, mudou); addEventListener("online", voltou); document.addEventListener("visibilitychange", voltou);
+    return () => { removeEventListener(MUDOU, mudou); removeEventListener("online", voltou); document.removeEventListener("visibilitychange", voltou); };
+  }, [id]);
 
   // Enquanto cartas novas são escritas, confere sozinho de tempos em tempos.
-  const esperando = estado?.aviso === "gerando";
+  const esperando = !carta && !falha && baralho?.aviso === "gerando";
   useEffect(() => {
     if (!esperando) return;
     const t = setInterval(() => void pedir(), 15_000);
     return () => clearInterval(t);
   }, [esperando, pedir]);
 
-  const proxima = async () => {
-    if (beta) { abrirBeta([...ordem.slice(1), ordem[0]]); return; }
-    const id = estado?.carta?.id ?? null;
-    setOcupado(true);
-    const pronta = seguinte.current?.de === id ? await seguinte.current?.estado : null;
-    if (pronta) { setEstado(pronta); setOcupado(false); } else await pedir({ atual: id });
+  // Com a terceira vela acesa, a carta já conta como jogada, mesmo que a pessoa feche o jogo em seguida.
+  const concluir = useCallback((qual: string) => concluirCarta(id, qual), [id]);
+  const proxima = () => {
+    const seguinte = lerBaralho(id)?.cartas.find((c) => c.id !== carta?.id) ?? null;
+    setCarta(seguinte);
+    if (!seguinte) void pedir();
   };
 
-  if (!estado) return <Aviso titulo={falha ? "A carta não abriu" : "Abrindo o baralho"} texto={falha ?? ""}>
-    {falha && <button className="ouro" onClick={() => void pedir()}>Tentar de novo</button>}</Aviso>;
-  if (!estado.carta) return esperando
+  if (carta) return <Mesa key={carta.id} carta={carta} proxima={proxima} concluir={concluir} nome={nome} placar={baralho ? placar(baralho) : undefined} />;
+  if (falha) return baralho
+    ? <Aviso titulo="Sem cartas guardadas" texto="Você jogou todas as que estavam neste celular. Conecte à internet para enviar seu progresso e ver se há novas.">
+        <button className="ouro" disabled={ocupado} onClick={() => void pedir()}>Tentar de novo</button></Aviso>
+    : <Aviso titulo="A carta não abriu" texto={falha}><button className="ouro" disabled={ocupado} onClick={() => void pedir()}>Tentar de novo</button></Aviso>;
+  if (!baralho || (ocupado && !esperando)) return <Aviso titulo="Abrindo o baralho" texto="" />;
+  return esperando
     ? <Aviso titulo="Você jogou todas" texto="Estamos escrevendo cartas novas. Leva alguns minutos, e esta tela atualiza sozinha." />
     : <Aviso titulo="As cartas acabaram" texto="Você já jogou todas as que existem. Volte outro dia para ver se chegaram novas.">
         <button className="ouro" disabled={ocupado} onClick={() => void pedir()}>Verificar agora</button></Aviso>;
-
-  return <Mesa key={estado.carta.id} carta={estado.carta} ocupado={ocupado} falha={falha} proxima={() => void proxima()}
-    concluir={concluir} nome={nome} placar={beta ? undefined : { ...contar(estado), somar: concluida === estado.carta.id }} />;
 }
 
 function Aviso({ titulo, texto, children }: { titulo: string; texto: string; children?: React.ReactNode }) {
   return <main className="tela aviso"><Moldura /><h1>{titulo}</h1><Enfeite /><p role="status">{texto}</p>{children}<Link href="/">Voltar ao início</Link></main>;
 }
 
-function Mesa({ carta, ocupado, falha, proxima, concluir, nome, placar }: {
-  carta: Carta; ocupado: boolean; falha: string | null; proxima: () => void; concluir: (id: string) => void;
-  nome?: string; placar?: { jogadas: number; total: number; somar: boolean };
+function Mesa({ carta, proxima, concluir, nome, placar }: {
+  carta: Carta; proxima: () => void; concluir: (id: string) => void;
+  nome?: string; placar?: { jogadas: number; total: number };
 }) {
   const [aberta, setAberta] = useState(false);
   const [acesas, setAcesas] = useState(APAGADAS);
@@ -141,7 +147,7 @@ function Mesa({ carta, ocupado, falha, proxima, concluir, nome, placar }: {
           <header>
             <Link href="/" className="marca">Foi assim?</Link>
             <span className="lado-direito">
-              <span>{TIPO[carta.tipo]}, {DIFICULDADE[carta.dificuldade]}{placar && <small>{placar.jogadas + (placar.somar ? 1 : 0)} de {placar.total} jogadas</small>}</span>
+              <span>{TIPO[carta.tipo]}, {DIFICULDADE[carta.dificuldade]}{placar && <small>{placar.jogadas} de {placar.total} jogadas</small>}</span>
               {nome && <Link href="/" className="inicial" aria-label={`Conta de ${nome}. Voltar ao início`}>{inicial(nome)}</Link>}
             </span>
           </header>
@@ -160,10 +166,9 @@ function Mesa({ carta, ocupado, falha, proxima, concluir, nome, placar }: {
             <h3>Acenda uma vela a cada descoberta</h3>
             <div>{carta.fatos.map((f, i) => <button key={f} type="button" className={`fato${acesas[i] ? " aceso" : ""}`} aria-pressed={acesas[i]} onClick={() => acender(i)}><Vela acesa={acesas[i]} /><span>{f}</span></button>)}</div>
             {venceu
-              ? <button type="button" className="ouro" disabled={ocupado} onClick={proxima}>Caso encerrado. Outra carta</button>
+              ? <button type="button" className="ouro" onClick={proxima}>Caso encerrado. Outra carta</button>
               : <button type="button" className="dica" onClick={verDica}>
                   {dicas ? <span key={dicas}><b>Dica {dicas} de {carta.dicas.length}</b>{carta.dicas[dicas - 1]}</span> : <b>Ver uma dica</b>}</button>}
-            {falha && <p className="erro" role="status">{falha}</p>}
           </div>
         </article>
       </div>

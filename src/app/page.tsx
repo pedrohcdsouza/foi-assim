@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { ComoSeJoga } from "@/jogo/ComoSeJoga";
 import { Brasas } from "@/jogo/Brasas";
-import { Enfeite, inicial } from "@/jogo/icones";
+import { Conta } from "@/jogo/Conta";
+import { Enfeite } from "@/jogo/icones";
+import { Instalar } from "@/jogo/Instalar";
 import { modo } from "@/servidor/config";
 import { jogadorAtual, progresso } from "@/servidor/supabase";
 import { sair } from "./entrar/acoes";
@@ -21,15 +23,10 @@ export default async function Inicio() {
       <div className="titulo"><h1>Foi<br />assim?</h1><Enfeite /><p>Uma morte estranha. Só um de vocês sabe a verdade.</p></div>
       <div className="acoes">
         {jogador && (
-          <section className="conta" aria-label="Sua conta">
-            <span className="inicial" aria-hidden="true">{inicial(jogador.nome)}</span>
-            <div><strong>{jogador.nome}</strong>{placar && <span>{placar.jogadas} de {placar.total} cartas jogadas</span>}</div>
-            <form action={sair}><button>Sair</button></form>
-            {placar && <progress max={Math.max(1, placar.total)} value={placar.jogadas} aria-hidden="true" />}
-          </section>
+          <Conta id={jogador.id} nome={jogador.nome} placar={placar} sair={sair} />
         )}
         <Link className="ouro" href={release && !jogador ? "/entrar" : "/jogar"}>{release && !jogador ? "Entrar para jogar" : acabou ? "Ver se há cartas novas" : "Tirar uma carta"}</Link>
-        <ComoSeJoga />
+        <div className="ajuda"><ComoSeJoga />{release && <Instalar />}</div>
         <small>{release ? "" : "Versão beta. "}Para maiores de 18 anos. Contém violência.</small>
         <nav className="rodape"><Link href="/privacidade">Privacidade</Link><Link href="/termos">Termos</Link></nav>
       </div>

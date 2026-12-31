@@ -13,6 +13,7 @@ export default function Privacidade() {
       <ul>
         <li><strong>Da sua conta do Google:</strong> nome, e-mail, endereço da foto de perfil e o identificador da conta. O jogo não recebe sua senha nem acessa seus e-mails, contatos ou arquivos.</li>
         <li><strong>Do jogo:</strong> as cartas que você já jogou, a carta aberta e a data em que cada uma foi concluída.</li>
+        <li><strong>No seu celular:</strong> para funcionar sem internet, o navegador guarda as cartas que você ainda não jogou, as imagens, seu nome, seu progresso e a preferência de som. As cartas, as páginas e o progresso são apagados quando você toca em Sair.</li>
         <li><strong>Técnicos:</strong> os serviços de hospedagem e login registram dados como endereço IP, navegador e horário de acesso, para funcionamento e segurança.</li>
       </ul>
       <h2>Para que usamos</h2>

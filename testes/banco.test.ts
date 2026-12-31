@@ -19,6 +19,7 @@ beforeEach(async () => {
     grant usage on schema auth to service_role; grant select on auth.users to service_role;`);
   await db.exec(readFileSync("supabase/migrations/0001_foi_assim.sql", "utf8"));
   await db.exec(readFileSync("supabase/migrations/0002_cartas_beta.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/0003_jogar_offline.sql", "utf8"));
   await db.exec("set role service_role");
 });
 
@@ -39,6 +40,25 @@ describe("baralho", () => {
     expect((await estado(BIA)).carta.numero).toBe(1);
     await db.exec("insert into public.cartas (titulo,titulo_chave,tipo,dificuldade,frente,resposta,como_foi,fatos,dicas,imagem,imagem_alt,causa,virada,objeto_chave,resumo_unico,assinatura) values ('N','n','azar','facil','f','r','c',array['1','2','3'],array['1','2'],'i','a','queda','outra','x','r','s')");
     expect((await estado(ANA)).carta.titulo).toBe("N");
+  });
+});
+
+describe("jogar sem internet", () => {
+  const sincronizar = (u: string, ids: string[]) => rpc("public.fa_sincronizar($1,$2)", [u, ids]);
+  const numeros = (r: any) => r.cartas.map((c: any) => c.numero);
+  it("entrega todas as inéditas e recebe várias jogadas de uma vez, fora de ordem", async () => {
+    const a = await sincronizar(ANA, []);
+    expect(numeros(a)).toEqual([1, 2, 3, 4]); expect(a).toMatchObject({ restantes: 3, total: 4 });
+    expect(a.cartas[0]).toEqual((await estado(ANA)).carta);
+    const b = await sincronizar(ANA, [a.cartas[2].id, a.cartas[0].id]);
+    expect(numeros(b)).toEqual([2, 4]); expect(b.restantes).toBe(1);
+    expect(await sincronizar(ANA, [a.cartas[2].id, a.cartas[0].id])).toEqual(b);
+    expect(numeros(await sincronizar(BIA, []))).toEqual([1, 2, 3, 4]);
+  });
+  it("ignora carta que não existe e aceita jogar todas", async () => {
+    const ids = (await sincronizar(ANA, [BIA])).cartas.map((c: any) => c.id);
+    expect(ids).toHaveLength(4);
+    expect(await sincronizar(ANA, ids)).toEqual({ cartas: [], restantes: 0, total: 4 });
   });
 });
 
@@ -80,6 +100,7 @@ describe("acesso", () => {
     for (const t of ["cartas", "baralhos", "cartas_vistas", "geracoes"]) await expect(db.query(`select * from public.${t}`)).rejects.toMatchObject({ code: "42501" });
     await expect(estado(ANA)).rejects.toMatchObject({ code: "42501" });
     await expect(reservar(ANA)).rejects.toMatchObject({ code: "42501" });
+    await expect(rpc("public.fa_sincronizar($1,$2)", [ANA, []])).rejects.toMatchObject({ code: "42501" });
   });
   it("a semente está em dia com o JSON", () => { expect(readFileSync("supabase/migrations/0002_cartas_beta.sql", "utf8")).toBe(sqlSemente()); });
 });

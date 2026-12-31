@@ -37,10 +37,12 @@ a { color: var(--claro); }
 .conta button { min-height: 44px; padding: 0 12px; color: var(--claro); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .conta progress { grid-column: 1 / -1; width: calc(100% - 4px); height: 6px; border: 0; border-radius: 3px; overflow: hidden; background: #29434c; appearance: none; }
 .conta progress::-webkit-progress-bar { background: #29434c; } .conta progress::-webkit-progress-value { background: var(--ouro); } .conta progress::-moz-progress-bar { background: var(--ouro); }
+.conta small { grid-column: 1 / -1; line-height: 1.3; font-size: 13px; color: #c5d4d6; }
+.ajuda { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 10px; }
 .lado-direito { display: flex; align-items: center; gap: 10px; text-align: right; line-height: 1.25; } .lado-direito small { display: block; font-size: 13px; font-weight: 500; }
 dialog { width: min(430px, calc(100% - 32px)); padding: 28px 24px 24px; border: 2px solid var(--ouro); border-radius: 18px; background: var(--noite); color: inherit; }
 dialog::backdrop { background: rgba(3,14,19,.8); }
-dialog h2 { font-size: 34px; line-height: 1; } dialog ol { text-align: left; display: grid; gap: 12px; margin: 20px 0 24px; padding-left: 1.3em; } dialog .ouro { width: 100%; }
+dialog h2 { font-size: 34px; line-height: 1; } dialog ol { text-align: left; display: grid; gap: 12px; margin: 20px 0 24px; padding-left: 1.3em; } dialog .ouro, dialog .texto { width: 100%; }
 
 /* carta */
 .mesa { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }

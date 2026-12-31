@@ -36,6 +36,7 @@ Este repositório é o modelo. Para um jogo novo, copie a estrutura e troque o t
 - `src/ia/`: saídas estruturadas, estilo fixo no código e barreiras contra repetição.
 - `testes/banco.test.ts`: migrações testadas em Postgres local.
 - `src/app/page.tsx`: conta, progresso e sair.
+- Jogar sem internet: `src/jogo/baralho.ts` (cartas e progresso guardados no celular), `src/jogo/offline.ts` (páginas, código e imagens), `public/sw.js` (entrega offline) e `src/app/api/baralho` (sincroniza). Para testar, desligue o servidor, e não só a rede do navegador.
 - `src/jogo/sons.ts`: efeitos sonoros gerados pelo navegador, sem arquivos, com botão de som guardado no aparelho. Efeitos visuais em CSS, na seção `efeitos` de `estilo.css`, desligados para quem pede menos movimento.
 
 ## Identidade do Foi Assim
