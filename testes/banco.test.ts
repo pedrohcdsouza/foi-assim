@@ -29,15 +29,6 @@ describe("baralho", () => {
     expect(numeros).toEqual([1, 2, 3, 4]); expect(sobras).toEqual([3, 2, 1, 0]);
     expect(e).toMatchObject({ carta: null, restantes: 0, total: 4 });
   });
-  it("embaralhar mantém as inéditas, troca a carta aberta e nunca repete as vistas", async () => {
-    const primeira = (await estado(ANA)).carta;
-    const segunda = (await proxima(ANA, primeira.id)).carta;
-    let e = await rpc("public.fa_embaralhar($1)", [ANA]);
-    expect(e.carta.id).not.toBe(segunda.id); expect(e.restantes).toBe(2);
-    const vistas: number[] = [];
-    while (e.carta) { vistas.push(e.carta.numero); e = await proxima(ANA, e.carta.id); }
-    expect(vistas.sort()).toEqual([2, 3, 4]);
-  });
   it("toque duplo em próxima não pula carta", async () => {
     const c = (await estado(ANA)).carta;
     const a = await proxima(ANA, c.id), b = await proxima(ANA, c.id);

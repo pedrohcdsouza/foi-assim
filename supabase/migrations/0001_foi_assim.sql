@@ -28,7 +28,6 @@ create table public.cartas (
 
 create table public.baralhos (
   user_id uuid primary key references auth.users(id) on delete cascade,
-  semente text,
   carta_atual uuid references public.cartas(id) on delete set null,
   atualizado_em timestamptz not null default now()
 );
@@ -64,14 +63,12 @@ alter table public.geracoes enable row level security;
 revoke all on public.cartas, public.baralhos, public.cartas_vistas, public.geracoes from anon, authenticated;
 grant all on public.cartas, public.baralhos, public.cartas_vistas, public.geracoes to service_role;
 
--- Proxima inedita: na ordem 1..X, ou embaralhada pela semente do jogador.
-create function public.fa_escolher(p_user uuid, p_semente text, p_fora uuid default null)
+-- Proxima inedita, na ordem 1..X.
+create function public.fa_escolher(p_user uuid)
 returns uuid language sql stable set search_path = '' as $$
   select c.id from public.cartas c
   where not exists (select 1 from public.cartas_vistas v where v.user_id = p_user and v.carta_id = c.id)
-    and c.id is distinct from p_fora
-  order by case when p_semente is null then null else md5(p_semente || c.id::text) end nulls first, c.numero
-  limit 1
+  order by c.numero limit 1
 $$;
 
 create function public.fa_estado(p_user uuid)
@@ -81,7 +78,7 @@ begin
   insert into public.baralhos (user_id) values (p_user) on conflict do nothing;
   select * into b from public.baralhos where user_id = p_user for update;
   if b.carta_atual is null then
-    b.carta_atual := public.fa_escolher(p_user, b.semente);
+    b.carta_atual := public.fa_escolher(p_user);
     update public.baralhos set carta_atual = b.carta_atual, atualizado_em = now() where user_id = p_user;
   end if;
   select count(*) into total from public.cartas;
@@ -92,7 +89,7 @@ begin
     'dificuldade', c.dificuldade, 'frente', c.frente, 'resposta', c.resposta, 'comoFoi', c.como_foi,
     'fatos', c.fatos, 'dicas', c.dicas, 'imagem', c.imagem, 'imagemAlt', c.imagem_alt)
     into carta from public.cartas c where c.id = b.carta_atual;
-  return jsonb_build_object('carta', carta, 'restantes', restantes, 'total', total, 'embaralhado', b.semente is not null);
+  return jsonb_build_object('carta', carta, 'restantes', restantes, 'total', total);
 end $$;
 
 -- p_atual evita pular cartas quando o botao e tocado duas vezes.
@@ -105,19 +102,6 @@ begin
     insert into public.cartas_vistas (user_id, carta_id) values (p_user, p_atual) on conflict do nothing;
     update public.baralhos set carta_atual = null where user_id = p_user;
   end if;
-  return public.fa_estado(p_user);
-end $$;
-
--- Embaralha so as ineditas. A carta aberta volta para a pilha, sem contar como vista.
-create function public.fa_embaralhar(p_user uuid)
-returns jsonb language plpgsql set search_path = '' as $$
-declare b public.baralhos; nova text := gen_random_uuid()::text;
-begin
-  insert into public.baralhos (user_id) values (p_user) on conflict do nothing;
-  select * into b from public.baralhos where user_id = p_user for update;
-  update public.baralhos set semente = nova,
-    carta_atual = coalesce(public.fa_escolher(p_user, nova, b.carta_atual), b.carta_atual), atualizado_em = now()
-    where user_id = p_user;
   return public.fa_estado(p_user);
 end $$;
 
@@ -145,7 +129,7 @@ begin
   return jsonb_build_object('liberada', true, 'id', novo, 'gasto', gasto);
 end $$;
 
-revoke all on function public.fa_escolher(uuid, text, uuid), public.fa_estado(uuid), public.fa_proxima(uuid, uuid),
-  public.fa_embaralhar(uuid), public.fa_reservar_geracao(uuid, integer, integer, integer) from public, anon, authenticated;
-grant execute on function public.fa_escolher(uuid, text, uuid), public.fa_estado(uuid), public.fa_proxima(uuid, uuid),
-  public.fa_embaralhar(uuid), public.fa_reservar_geracao(uuid, integer, integer, integer) to service_role;
+revoke all on function public.fa_escolher(uuid), public.fa_estado(uuid), public.fa_proxima(uuid, uuid),
+  public.fa_reservar_geracao(uuid, integer, integer, integer) from public, anon, authenticated;
+grant execute on function public.fa_escolher(uuid), public.fa_estado(uuid), public.fa_proxima(uuid, uuid),
+  public.fa_reservar_geracao(uuid, integer, integer, integer) to service_role;

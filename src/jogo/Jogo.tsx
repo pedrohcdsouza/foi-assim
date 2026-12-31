@@ -1,21 +1,13 @@
 "use client";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Enfeite, Moldura, Selo, Vela } from "./icones";
 import type { Carta, EstadoJogo } from "./tipos";
 
 const TIPO = { assassinato: "Assassinato", acidente: "Acidente", azar: "Azar", desastre: "Desastre" };
 const DIFICULDADE = { facil: "fácil", medio: "médio", dificil: "difícil" };
-const SEGURAR_MS = 280;
 const GUARDADO = "foi-assim:beta";
 const APAGADAS = [false, false, false];
-
-function embaralhar(ids: string[], evitarPrimeiro?: string) {
-  const r = [...ids];
-  for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; }
-  if (r.length > 1 && r[0] === evitarPrimeiro) r.push(r.shift()!);
-  return r;
-}
 
 /** Beta: as cartas vêm prontas e giram em ciclo. Release: o servidor decide a próxima. */
 export function Jogo({ cartasBeta }: { cartasBeta?: Carta[] }) {
@@ -62,8 +54,7 @@ export function Jogo({ cartasBeta }: { cartasBeta?: Carta[] }) {
     return () => clearInterval(t);
   }, [esperando, pedir]);
 
-  const proxima = () => beta ? abrirBeta([...ordem.slice(1), ordem[0]]) : void pedir({ acao: "proxima", atual: estado?.carta?.id ?? null });
-  const aleatorizar = () => beta ? abrirBeta(embaralhar(ordem, ordem[0])) : void pedir({ acao: "embaralhar" });
+  const proxima = () => beta ? abrirBeta([...ordem.slice(1), ordem[0]]) : void pedir({ atual: estado?.carta?.id ?? null });
 
   if (!estado) return <Aviso titulo={falha ? "A carta não abriu" : "Abrindo o baralho"} texto={falha ?? ""}>
     {falha && <button className="ouro" onClick={() => void pedir()}>Tentar de novo</button>}</Aviso>;
@@ -72,39 +63,27 @@ export function Jogo({ cartasBeta }: { cartasBeta?: Carta[] }) {
     : <Aviso titulo="As cartas acabaram" texto="Você já jogou todas as que existem. Volte outro dia para ver se chegaram novas.">
         <button className="ouro" disabled={ocupado} onClick={() => void pedir()}>Verificar agora</button></Aviso>;
 
-  return <Mesa key={estado.carta.id} carta={estado.carta} ocupado={ocupado} falha={falha} proxima={proxima} aleatorizar={aleatorizar} />;
+  return <Mesa key={estado.carta.id} carta={estado.carta} ocupado={ocupado} falha={falha} proxima={proxima} />;
 }
 
 function Aviso({ titulo, texto, children }: { titulo: string; texto: string; children?: React.ReactNode }) {
   return <main className="tela aviso"><Moldura /><h1>{titulo}</h1><Enfeite /><p role="status">{texto}</p>{children}<Link href="/">Voltar ao início</Link></main>;
 }
 
-function Mesa({ carta, ocupado, falha, proxima, aleatorizar }: {
-  carta: Carta; ocupado: boolean; falha: string | null; proxima: () => void; aleatorizar: () => void;
-}) {
-  const [segurando, setSegurando] = useState(false);
+function Mesa({ carta, ocupado, falha, proxima }: { carta: Carta; ocupado: boolean; falha: string | null; proxima: () => void }) {
   const [aberta, setAberta] = useState(false);
   const [acesas, setAcesas] = useState(APAGADAS);
   const [dicas, setDicas] = useState(0);
-  const relogio = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const dedo = useRef<number | null>(null);
-
-  const soltar = useCallback(() => {
-    clearTimeout(relogio.current); dedo.current = null; setSegurando(false); setAberta(false);
-  }, []);
-  const apertar = () => {
-    clearTimeout(relogio.current); setSegurando(true);
-    relogio.current = setTimeout(() => setAberta(true), SEGURAR_MS);
-  };
 
   // O verso nunca fica aberto se o celular bloquear ou a pessoa trocar de aplicativo.
   useEffect(() => {
-    const esconder = () => { if (document.hidden) soltar(); };
-    window.addEventListener("blur", soltar); document.addEventListener("visibilitychange", esconder);
-    return () => { window.removeEventListener("blur", soltar); document.removeEventListener("visibilitychange", esconder); clearTimeout(relogio.current); };
-  }, [soltar]);
+    const esconder = () => { if (document.hidden) setAberta(false); };
+    document.addEventListener("visibilitychange", esconder);
+    return () => document.removeEventListener("visibilitychange", esconder);
+  }, []);
 
-  const venceu = acesas.every(Boolean);
+  const total = acesas.filter(Boolean).length;
+  const venceu = total === acesas.length;
   const acender = (i: number) => setAcesas((a) => a.map((v, j) => (j === i ? !v : v)));
 
   return (
@@ -116,13 +95,7 @@ function Mesa({ carta, ocupado, falha, proxima, aleatorizar }: {
           <header><Link href="/" className="marca">Foi assim?</Link><span>{TIPO[carta.tipo]}, {DIFICULDADE[carta.dificuldade]}</span></header>
           <div className="enunciado">
             <h1>{carta.titulo}</h1><Enfeite /><p>{carta.frente}</p>
-            <div className="linha-velas" role="group" aria-label="Fatos descobertos">
-              {acesas.map((a, i) => <button key={i} type="button" className="vela" aria-pressed={a} aria-label={`Fato ${i + 1}`} onClick={() => acender(i)}><Vela acesa={a} /></button>)}
-            </div>
-            <div className="recado" role="status">
-              {falha ? <p>{falha}</p> : venceu ? <p className="vitoria">Caso encerrado. Foi assim.</p>
-                : dicas > 0 ? <p>Dica {dicas}: {carta.dicas[dicas - 1]}.</p> : null}
-            </div>
+            <div className="linha-velas" role="img" aria-label={`${total} de 3 fatos descobertos`}>{acesas.map((a, i) => <Vela key={i} acesa={a} />)}</div>
           </div>
         </article>
 
@@ -133,28 +106,19 @@ function Mesa({ carta, ocupado, falha, proxima, aleatorizar }: {
           <div className="historia">
             <h2>{carta.resposta}</h2><p>{carta.comoFoi}</p>
             <h3>Acenda uma vela a cada descoberta</h3>
-            {carta.fatos.map((f, i) => <button key={f} type="button" className={`fato${acesas[i] ? " aceso" : ""}`} aria-pressed={acesas[i]} onClick={() => acender(i)}><Vela acesa={acesas[i]} /><span>{f}</span></button>)}
+            <div>{carta.fatos.map((f, i) => <button key={f} type="button" className={`fato${acesas[i] ? " aceso" : ""}`} aria-pressed={acesas[i]} onClick={() => acender(i)}><Vela acesa={acesas[i]} /><span>{f}</span></button>)}</div>
+            {venceu
+              ? <button type="button" className="ouro" disabled={ocupado} onClick={proxima}>Caso encerrado. Outra carta</button>
+              : <button type="button" className="dica" onClick={() => setDicas(dicas === carta.dicas.length ? 1 : dicas + 1)}>
+                  {dicas ? <><b>Dica {dicas} de {carta.dicas.length}</b>{carta.dicas[dicas - 1]}</> : <b>Ver uma dica</b>}</button>}
+            {falha && <p className="erro" role="status">{falha}</p>}
           </div>
         </article>
       </div>
 
-      <footer>
-        <div className="lado">
-          <button type="button" disabled={dicas >= carta.dicas.length || venceu} onClick={() => setDicas(dicas + 1)}>{dicas ? "Outra dica" : "Dica"}</button>
-          <button type="button" disabled={ocupado} onClick={aleatorizar}>Aleatorizar</button>
-        </div>
-        <button type="button" className={`selo${segurando ? " segurando" : ""}`} aria-label="Segure para ver o verso e solte para esconder"
-          onPointerDown={(e) => { if (e.button !== 0 || dedo.current !== null) return; dedo.current = e.pointerId; e.currentTarget.setPointerCapture(e.pointerId); apertar(); }}
-          onPointerUp={(e) => { if (e.pointerId === dedo.current) soltar(); }}
-          onPointerCancel={(e) => { if (e.pointerId === dedo.current) soltar(); }}
-          onLostPointerCapture={(e) => { if (e.pointerId === dedo.current) soltar(); }}
-          onKeyDown={(e) => { if ((e.key === " " || e.key === "Enter")) { e.preventDefault(); if (!e.repeat) apertar(); } }}
-          onKeyUp={(e) => { if (e.key === " " || e.key === "Enter") soltar(); }}
-          onBlur={soltar} onContextMenu={(e) => e.preventDefault()}>
-          <Selo /><span>{aberta ? "Solte" : "Segure"}</span>
-        </button>
-        <div className="lado"><button type="button" className={venceu ? "ouro" : ""} disabled={ocupado} onClick={proxima}>Próxima carta</button></div>
-      </footer>
+      <button type="button" className="selo" aria-pressed={aberta} onClick={() => setAberta(!aberta)}>
+        <Selo /><span>{aberta ? "Esconder o verso" : "Ver o verso"}</span>
+      </button>
       <Moldura />
     </main>
   );

@@ -1,15 +1,14 @@
 import { NextResponse } from "next/server";
-import { modo } from "@/servidor/config";
+import { enderecoSite, modo } from "@/servidor/config";
 import { clienteSessao } from "@/servidor/supabase";
 
-/** Destino dos links de e-mail. O parâmetro "para" só aceita páginas conhecidas. */
+/** Volta do Google: troca o código pela sessão do jogador. */
 export async function GET(req: Request) {
-  const url = new URL(req.url);
-  const para = url.searchParams.get("para") === "nova-senha" ? "/nova-senha" : "/jogar";
-  const codigo = url.searchParams.get("code");
+  const site = enderecoSite();
+  const codigo = new URL(req.url).searchParams.get("code");
   if (modo() === "release" && codigo) {
     const { error } = await (await clienteSessao()).auth.exchangeCodeForSession(codigo);
-    if (!error) return NextResponse.redirect(new URL(para, url));
+    if (!error) return NextResponse.redirect(`${site}/jogar`);
   }
-  return NextResponse.redirect(new URL("/entrar", url));
+  return NextResponse.redirect(`${site}/entrar?erro=1`);
 }

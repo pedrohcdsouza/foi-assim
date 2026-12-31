@@ -2,7 +2,7 @@
 
 Jogo de mistério para o celular. Um jogador lê o verso da carta; os outros só conhecem a frente e descobrem o que aconteceu com perguntas de sim ou não.
 
-Segure o selo de cera para ver o verso. Ao soltar, a carta desvira.
+Toque no selo de cera para ver o verso e toque de novo para esconder. As velas e as dicas ficam no verso.
 
 ## Rodar
 
@@ -18,7 +18,7 @@ Sem nenhuma configuração, o jogo abre no modo beta.
 | | Beta | Release |
 |---|---|---|
 | Cartas | 4 fixas, em ciclo | baralho do banco, sem repetição |
-| Login | não | e-mail e senha |
+| Login | não | com Google |
 | IA | desligada | cria até 5 cartas quando restam 2 |
 | Progresso | neste navegador | na conta do jogador |
 
@@ -26,11 +26,13 @@ O modo vem da variável `FOI_ASSIM_MODO` (`beta` ou `release`).
 
 ## Ligar o release
 
-1. Crie um projeto no Supabase e aplique, em ordem, os arquivos de `supabase/migrations`.
-2. Em Authentication > URL Configuration, use o endereço do site e libere `https://SEU-SITE/auth/confirmar**`.
-3. Em Authentication > SMTP, configure um servidor de e-mail. O padrão do Supabase envia poucos por hora.
-4. Crie uma chave da Vercel AI Gateway. Ela atende ao Claude e ao modelo de imagem.
-5. Preencha as variáveis de `.env.example` na hospedagem e mude `FOI_ASSIM_MODO` para `release`.
+O projeto `foi-assim` já existe no Supabase, com as migrações de `supabase/migrations` aplicadas.
+
+1. No Google Cloud, crie um ID do cliente OAuth do tipo "Aplicativo da Web". Em URIs de redirecionamento autorizados, use `https://pjtbjaleebfuxwhbmnmq.supabase.co/auth/v1/callback`.
+2. No Supabase, em Authentication > Providers, ative o Google com esse ID e a chave secreta. Desative o login por e-mail.
+3. Em Authentication > URL Configuration, use `https://foiassim.pedrohcdsouza.com.br` como Site URL e libere `https://foiassim.pedrohcdsouza.com.br/auth/confirmar`.
+4. Na Vercel, preencha `SUPABASE_SECRET_KEY` (Supabase, Project Settings > API Keys) e mude `FOI_ASSIM_MODO` para `release`.
+5. Para gerar cartas, preencha também `AI_GATEWAY_API_KEY`. Sem ela, o jogo funciona com as cartas que já existem e avisa quando acabam.
 6. Publique de novo.
 
 As chaves ficam só no servidor. Nunca envie o arquivo `.env` ao repositório.

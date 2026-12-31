@@ -7,10 +7,7 @@ import { clienteServico, jogadorAtual } from "@/servidor/supabase";
 
 export const maxDuration = 300;
 
-const Acao = z.discriminatedUnion("acao", [
-  z.object({ acao: z.literal("proxima"), atual: z.uuid().nullable() }),
-  z.object({ acao: z.literal("embaralhar") }),
-]);
+const Corpo = z.object({ atual: z.uuid().nullable() });
 const erro = (mensagem: string, status: number) =>
   NextResponse.json({ erro: mensagem }, { status, headers: { "Cache-Control": "no-store" } });
 
@@ -40,9 +37,7 @@ export async function POST(req: Request) {
   if (!origem || new URL(origem).host !== req.headers.get("host")) return erro("Pedido recusado.", 403);
   const jogador = await jogadorAtual();
   if (!jogador) return erro("Entre para jogar.", 401);
-  const corpo = Acao.safeParse(await req.json().catch(() => null));
+  const corpo = Corpo.safeParse(await req.json().catch(() => null));
   if (!corpo.success) return erro("Pedido inválido.", 400);
-  return corpo.data.acao === "embaralhar"
-    ? responder("fa_embaralhar", {}, jogador.id)
-    : responder("fa_proxima", { p_atual: corpo.data.atual }, jogador.id);
+  return responder("fa_proxima", { p_atual: corpo.data.atual }, jogador.id);
 }

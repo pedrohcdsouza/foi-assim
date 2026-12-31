@@ -27,3 +27,6 @@ export function exigir(nome: string) {
   if (!v) throw new Error(`Falta a variável de ambiente ${nome}. Veja o arquivo .env.example.`);
   return v;
 }
+
+/** Endereço fixo, para que ninguém desvie o login com um cabeçalho Host falso. */
+export const enderecoSite = () => (process.env.SITE_URL || "https://foiassim.pedrohcdsouza.com.br").replace(/\/$/, "");
