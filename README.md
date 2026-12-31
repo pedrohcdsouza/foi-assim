@@ -1,5 +1,7 @@
 # Foi Assim
 
+No ar em https://foiassim.pedrohcdsouza.com.br, no modo release, com 24 cartas. Para maiores de 18 anos.
+
 Jogo de mistério para o celular. Um jogador lê o verso da carta; os outros só conhecem a frente e descobrem o que aconteceu com perguntas de sim ou não.
 
 Toque no selo de cera para ver o verso e toque de novo para esconder. As velas e as dicas ficam no verso.
@@ -21,12 +23,32 @@ Sem nenhuma configuração, o jogo abre no modo beta.
 | Login | não | com Google |
 | IA | desligada | cria até 5 cartas quando restam 2 |
 | Progresso | neste navegador | na conta do jogador |
+| Jogar sem internet | não | sim, com as cartas inéditas guardadas no celular |
 
 O modo vem da variável `FOI_ASSIM_MODO` (`beta` ou `release`).
 
-## Ligar o release
+## Situação atual
 
-O projeto `foi-assim` já existe no Supabase, com as migrações de `supabase/migrations` aplicadas.
+- Login com Google e banco funcionando. O projeto `foi-assim` do Supabase tem as migrações de `supabase/migrations` aplicadas.
+- A criação automática de cartas está desligada, porque `AI_GATEWAY_API_KEY` não foi preenchida.
+- O repositório tem só as 4 cartas do beta. As outras 20 ficam apenas na tabela `cartas`, porque este repositório é público e elas contêm as respostas.
+
+## Jogar sem internet
+
+Com a conta aberta e internet, o celular guarda as páginas, as imagens e as cartas inéditas. O que for jogado offline vai para a conta na próxima abertura com internet.
+
+- `src/jogo/baralho.ts`: cartas e progresso guardados no celular.
+- `src/jogo/offline.ts`: páginas, código e imagens.
+- `public/sw.js`: entrega tudo quando não há rede.
+- `src/app/api/baralho`: recebe as jogadas e devolve as inéditas.
+
+## Sons e efeitos
+
+Os sons são gerados pelo navegador em `src/jogo/sons.ts`, sem arquivos. Os efeitos visuais ficam na seção `efeitos` de `src/app/estilo.css`.
+
+## Configurar o release do zero
+
+Estes passos já foram feitos. Servem para refazer o ambiente.
 
 1. No Google Cloud, crie um ID do cliente OAuth do tipo "Aplicativo da Web". Em URIs de redirecionamento autorizados, use `https://pjtbjaleebfuxwhbmnmq.supabase.co/auth/v1/callback`.
 2. No Supabase, em Authentication > Providers, ative o Google com esse ID e a chave secreta. Desative o login por e-mail.
@@ -60,4 +82,6 @@ Os testes rodam as migrações em um Postgres local e usam uma IA simulada, sem 
 
 ## Arte
 
-As cenas do beta foram feitas em 3D com Blender. Os scripts estão em `arte/`.
+As cenas foram feitas em 3D com Blender. Os scripts estão em `arte/`, e o logo é `arte/logo.png`.
+
+O vídeo de apresentação sai de `arte/video/`: `monta.py` cria a página, `prova.py` mostra alguns quadros, `filma.py` grava as cenas e `som.py` cria a trilha. A pasta de trabalho também precisa de `estilo.css`, das letras, de `inicio.webp`, do logo e das imagens das cartas. A carta "Pontual" existe só no vídeo.
