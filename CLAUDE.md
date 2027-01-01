@@ -53,3 +53,4 @@ Este repositório é o modelo. Para um jogo novo, copie a estrutura e troque o t
 - A imagem ilustra só a frente e nunca entrega a resposta.
 - Limites de tamanho e campos em `src/ia/esquemas.ts`; regras de conteúdo em `src/ia/prompts.ts`.
 - As cartas publicadas ficam na tabela `cartas`. Consulte os resumos antes de criar outras.
+- Som no Safari: o áudio só liga com um toque e pode ficar mudo quando a página sai da tela. Por isso `acordarSom()` em `src/jogo/sons.ts` monta tudo de novo no primeiro toque depois da volta. Toca mesmo no modo silencioso do iPhone. Não tire isso.

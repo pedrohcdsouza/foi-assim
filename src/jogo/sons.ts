@@ -88,19 +88,50 @@ export function guardarSom(ligado: boolean) {
   try { localStorage.setItem(GUARDADO, ligado ? "ligado" : "desligado"); } catch {}
 }
 
+/** O Safari pode calar o áudio quando a página sai da tela, mesmo dizendo que ele está ativo. */
+const ehApple = () => /apple/i.test(navigator.vendor ?? "");
+let refazer = false;
+let relogio = { audio: -1, visto: 0 };
+
+function montar() {
+  const velho = ctx;
+  // No iPhone: toca mesmo no modo silencioso. Quem não quer som usa o botão do jogo.
+  const sessao = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+  if (sessao) sessao.type = "playback";
+  ctx = new AudioContext(); mesa = criarMesaDeSom(ctx);
+  refazer = false; relogio = { audio: -1, visto: 0 };
+  void velho?.close().catch(() => {});
+}
+
+/** A cada toque na tela: cria o áudio, retoma ou monta de novo se ele travou. */
+export function acordarSom() {
+  if (typeof window === "undefined" || !window.AudioContext || !somLigado()) return;
+  try {
+    const agora = performance.now();
+    const travou = !!ctx && ctx.state === "running" && relogio.audio === ctx.currentTime && agora - relogio.visto > 700;
+    if (!ctx || refazer || travou || ctx.state === "closed") montar();
+    const c = ctx!;
+    if (c.state !== "running") {
+      void c.resume().catch(() => {});
+      setTimeout(() => { if (ctx === c && c.state !== "running") refazer = true; }, 400);
+    }
+    if (relogio.audio !== c.currentTime) relogio = { audio: c.currentTime, visto: agora };
+  } catch {}
+}
+
+if (typeof document !== "undefined") {
+  for (const tipo of ["touchend", "click", "keydown"]) document.addEventListener(tipo, acordarSom, true);
+  document.addEventListener("visibilitychange", () => { if (ctx && !document.hidden && ehApple()) refazer = true; });
+}
+
 /** Nunca lança erro: sem áudio, o jogo segue igual. */
 export function tocar(som: Som, atraso = 0) {
   if (typeof window === "undefined" || !window.AudioContext) return;
   // Antes do primeiro toque na tela o navegador bloqueia o áudio.
   if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
   try {
-    if (!ctx) {
-      // No iPhone: não interrompe a música de quem está ouvindo e respeita o modo silencioso.
-      const sessao = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
-      if (sessao) sessao.type = "ambient";
-      ctx = new AudioContext(); mesa = criarMesaDeSom(ctx);
-    }
-    const c = ctx, m = mesa!, pedido = performance.now();
+    if (!ctx) montar();
+    const c = ctx!, m = mesa!, pedido = performance.now();
     const ja = () => agendar(c, m, som, c.currentTime + 0.01 + atraso);
     if (c.state === "running") ja();
     // Se o áudio demorar a liberar, o efeito atrasado é descartado.
